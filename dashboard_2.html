@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MechanaWare — Client Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f7f6;
+    --surface: #ffffff;
+    --border: #e8e8e6;
+    --border-strong: #d0d0cc;
+    --text-primary: #1a1a18;
+    --text-secondary: #6b6b67;
+    --text-muted: #9d9d99;
+    --accent: #1a1a18;
+    --accent-light: #f0f0ee;
+    --green: #2d7a4f;
+    --green-bg: #edf7f2;
+    --amber: #b45309;
+    --amber-bg: #fef9ee;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+    --blue: #1d4ed8;
+    --blue-bg: #eff6ff;
+    --sidebar-w: 220px;
+    --radius: 8px;
+  }
+
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text-primary); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+  /* LOGIN */
+  #login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; }
+  .login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 48px 40px; width: 100%; max-width: 380px; }
+  .login-logo { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-secondary); margin-bottom: 32px; }
+  .login-title { font-size: 22px; font-weight: 500; margin-bottom: 6px; }
+  .login-sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 32px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 6px; letter-spacing: 0.04em; text-transform: uppercase; }
+  .form-input { width: 100%; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); font-family: inherit; font-size: 14px; color: var(--text-primary); background: var(--surface); outline: none; transition: border-color 0.15s; }
+  .form-input:focus { border-color: var(--accent); }
+  .btn-primary { width: 100%; padding: 11px; background: var(--accent); color: white; border: none; border-radius: var(--radius); font-family: inherit; font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 8px; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .login-error { color: var(--red); font-size: 13px; margin-top: 12px; text-align: center; display: none; background: var(--red-bg); padding: 10px 12px; border-radius: var(--radius); }
+
+  /* SPINNER */
+  .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.6s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* APP SHELL */
+  #app { display: none; min-height: 100vh; }
+  .sidebar { position: fixed; top: 0; left: 0; width: var(--sidebar-w); height: 100vh; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px 0; z-index: 100; }
+  .sidebar-brand { padding: 0 20px 24px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .sidebar-brand-name { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+  .sidebar-brand-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .sidebar-section { padding: 0 12px; margin-bottom: 8px; }
+  .sidebar-section-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); padding: 0 8px; margin-bottom: 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; cursor: pointer; color: var(--text-secondary); font-size: 13.5px; font-weight: 400; transition: all 0.12s; border: none; background: none; width: 100%; text-align: left; }
+  .nav-item:hover { background: var(--accent-light); color: var(--text-primary); }
+  .nav-item.active { background: var(--accent-light); color: var(--text-primary); font-weight: 500; }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+  .sidebar-bottom { padding: 12px; border-top: 1px solid var(--border); margin-top: auto; }
+  .client-selector-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); padding: 0 8px; margin-bottom: 6px; }
+  .client-select { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 6px; font-family: inherit; font-size: 13px; color: var(--text-primary); background: var(--surface); outline: none; cursor: pointer; }
+  .sidebar-user { display: flex; align-items: center; gap: 8px; padding: 8px; margin-bottom: 4px; }
+  .sidebar-user-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+  .sidebar-user-email { font-size: 11px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sidebar-logout { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 6px; cursor: pointer; color: var(--text-muted); font-size: 12px; border: none; background: none; width: 100%; text-align: left; transition: color 0.12s; }
+  .sidebar-logout:hover { color: var(--red); }
+
+  /* MAIN */
+  .main { margin-left: var(--sidebar-w); padding: 32px 36px; min-height: 100vh; }
+  .page { display: none; }
+  .page.active { display: block; }
+  .page-header { margin-bottom: 20px; }
+  .page-title { font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+  .page-sub { color: var(--text-secondary); font-size: 13px; }
+
+  /* TOOLBAR */
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  .btn-secondary { display: flex; align-items: center; gap: 6px; padding: 7px 14px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); font-family: inherit; font-size: 13px; color: var(--text-secondary); cursor: pointer; transition: all 0.12s; white-space: nowrap; }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--text-primary); }
+  .refresh-icon { display: inline-block; font-size: 14px; }
+  .spinning .refresh-icon { animation: spin 0.7s linear infinite; }
+  .date-filter { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .date-filter-label { font-size: 12px; color: var(--text-muted); font-weight: 500; white-space: nowrap; }
+  .date-input { padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); font-family: inherit; font-size: 13px; color: var(--text-primary); background: var(--surface); outline: none; cursor: pointer; }
+  .date-input:focus { border-color: var(--accent); }
+  .btn-filter { padding: 7px 12px; background: var(--accent); color: white; border: none; border-radius: var(--radius); font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .btn-filter:hover { opacity: 0.8; }
+  .btn-clear { padding: 7px 10px; background: none; border: 1px solid var(--border); border-radius: var(--radius); font-family: inherit; font-size: 12px; color: var(--text-muted); cursor: pointer; transition: all 0.12s; }
+  .btn-clear:hover { color: var(--red); border-color: var(--red); }
+  .auto-refresh-status { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+  .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  /* STATS */
+  .stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; }
+  .stat-card-today { border-color: var(--green); background: var(--green-bg); }
+  .stat-label { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px; }
+  .stat-card-today .stat-label { color: var(--green); }
+  .stat-value { font-size: 28px; font-weight: 500; font-family: 'DM Mono', monospace; line-height: 1; margin-bottom: 4px; }
+  .stat-card-today .stat-value { color: var(--green); }
+  .stat-desc { font-size: 12px; color: var(--text-secondary); }
+
+  /* TABLE */
+  .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 24px; }
+  .table-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--border); }
+  .table-title { font-size: 14px; font-weight: 500; }
+  .table-count { font-size: 12px; color: var(--text-muted); background: var(--accent-light); padding: 2px 8px; border-radius: 20px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--text-muted); padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  td { padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 13.5px; color: var(--text-primary); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--accent-light); }
+  .mono { font-family: 'DM Mono', monospace; font-size: 12.5px; }
+
+  /* BADGES */
+  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); }
+  .badge-grey { background: var(--accent-light); color: var(--text-secondary); }
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); font-size: 13px; }
+
+  /* ADMIN BADGE */
+  .admin-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; background: var(--accent); color: white; margin-left: 6px; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">MechanaWare</div>
+    <div class="login-title">Sign in to your dashboard</div>
+    <div class="login-sub">Enter your credentials to continue</div>
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="input-email" type="email" placeholder="you@example.com" autocomplete="email">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input class="form-input" id="input-password" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn-primary" id="login-btn" onclick="handleLogin()">Sign in</button>
+    <div class="login-error" id="login-error"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <nav class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-brand-name">MechanaWare</div>
+      <div class="sidebar-brand-sub" id="sidebar-client-name">—</div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-section-label">Menu</div>
+      <button class="nav-item active" onclick="showPage('overview', this)"><span class="nav-icon">◻</span> Overview</button>
+      <button class="nav-item" onclick="showPage('appointments', this)"><span class="nav-icon">◷</span> Appointments</button>
+      <button class="nav-item" onclick="showPage('calls', this)"><span class="nav-icon">◎</span> Call Logs</button>
+      <button class="nav-item" onclick="showPage('contacts', this)"><span class="nav-icon">◈</span> Contacts</button>
+      <button class="nav-item" onclick="showPage('messages', this)"><span class="nav-icon">◉</span> Messages</button>
+    </div>
+    <div class="sidebar-bottom">
+      <div id="admin-client-picker" style="display:none; margin-bottom:8px;">
+        <div class="client-selector-label">View client</div>
+        <select class="client-select" id="client-switcher" onchange="switchClient(this.value)">
+          <option value="">All clients</option>
+        </select>
+      </div>
+      <div class="sidebar-user">
+        <div class="sidebar-user-dot"></div>
+        <div class="sidebar-user-email" id="sidebar-user-email">—</div>
+      </div>
+      <button class="sidebar-logout" onclick="handleLogout()">⟵ Sign out</button>
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- OVERVIEW -->
+    <div class="page active" id="page-overview">
+      <div class="page-header">
+        <div class="page-title">Overview</div>
+        <div class="page-sub" id="overview-sub">Loading...</div>
+      </div>
+      <div class="toolbar">
+        <button class="btn-secondary" id="refresh-btn" onclick="manualRefresh()">
+          <span class="refresh-icon">↻</span> Refresh
+        </button>
+        <div class="auto-refresh-status">
+          <div class="pulse-dot"></div>
+          Auto-refreshes every 60s &nbsp;·&nbsp; Last updated: <span id="last-updated">—</span>
+        </div>
+      </div>
+      <div class="stats-row">
+        <div class="stat-card stat-card-today">
+          <div class="stat-label">Today's Appointments</div>
+          <div class="stat-value" id="stat-today">—</div>
+          <div class="stat-desc">Booked for today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Appointments</div>
+          <div class="stat-value" id="stat-appointments">—</div>
+          <div class="stat-desc">All time</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Calls</div>
+          <div class="stat-value" id="stat-calls">—</div>
+          <div class="stat-desc">Logged by AI</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Contacts</div>
+          <div class="stat-value" id="stat-contacts">—</div>
+          <div class="stat-desc">In CRM</div>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-header"><div class="table-title">Recent Appointments</div></div>
+        <table>
+          <thead><tr><th>Email</th><th>Treatment</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody id="overview-appt-body"><tr><td colspan="4" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- APPOINTMENTS -->
+    <div class="page" id="page-appointments">
+      <div class="page-header">
+        <div class="page-title">Appointments</div>
+        <div class="page-sub">All bookings logged by the AI receptionist</div>
+      </div>
+      <div class="toolbar">
+        <div class="date-filter">
+          <span class="date-filter-label">From</span>
+          <input type="date" class="date-input" id="appt-from">
+          <span class="date-filter-label">To</span>
+          <input type="date" class="date-input" id="appt-to">
+          <button class="btn-filter" onclick="filterAppointments()">Apply</button>
+          <button class="btn-clear" onclick="clearApptFilter()">Clear</button>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">All Appointments</div>
+          <div class="table-count" id="appt-count">—</div>
+        </div>
+        <table>
+          <thead><tr><th>Email</th><th>Phone</th><th>Treatment</th><th>Date & Time</th><th>Status</th><th>Created</th></tr></thead>
+          <tbody id="appointments-body"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CALLS -->
+    <div class="page" id="page-calls">
+      <div class="page-header">
+        <div class="page-title">Call Logs</div>
+        <div class="page-sub">End-of-call reports from the AI receptionist</div>
+      </div>
+      <div class="toolbar">
+        <div class="date-filter">
+          <span class="date-filter-label">From</span>
+          <input type="date" class="date-input" id="calls-from">
+          <span class="date-filter-label">To</span>
+          <input type="date" class="date-input" id="calls-to">
+          <button class="btn-filter" onclick="filterCalls()">Apply</button>
+          <button class="btn-clear" onclick="clearCallsFilter()">Clear</button>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">All Calls</div>
+          <div class="table-count" id="calls-count">—</div>
+        </div>
+        <table>
+          <thead><tr><th>Date</th><th>Caller</th><th>Summary</th><th>Outcome</th><th>Duration</th></tr></thead>
+          <tbody id="calls-body"><tr><td colspan="5" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- CONTACTS -->
+    <div class="page" id="page-contacts">
+      <div class="page-header">
+        <div class="page-title">Contacts</div>
+        <div class="page-sub">Guests registered in the CRM</div>
+      </div>
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">All Contacts</div>
+          <div class="table-count" id="contacts-count">—</div>
+        </div>
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Status</th><th>Added</th></tr></thead>
+          <tbody id="contacts-body"><tr><td colspan="5" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MESSAGES -->
+    <div class="page" id="page-messages">
+      <div class="page-header">
+        <div class="page-title">Messages</div>
+        <div class="page-sub">Inbound and outbound message log</div>
+      </div>
+      <div class="toolbar">
+        <div class="date-filter">
+          <span class="date-filter-label">From</span>
+          <input type="date" class="date-input" id="messages-from">
+          <span class="date-filter-label">To</span>
+          <input type="date" class="date-input" id="messages-to">
+          <button class="btn-filter" onclick="filterMessages()">Apply</button>
+          <button class="btn-clear" onclick="clearMessagesFilter()">Clear</button>
+        </div>
+      </div>
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">All Messages</div>
+          <div class="table-count" id="messages-count">—</div>
+        </div>
+        <table>
+          <thead><tr><th>Date</th><th>Channel</th><th>Direction</th><th>Sender</th><th>Message</th></tr></thead>
+          <tbody id="messages-body"><tr><td colspan="5" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://omrcddyrpbjsnvqwpsjq.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_3zfHtNM_g3sIym0Gzgyj9A_MLfdTkaa';
+
+const { createClient } = supabase;
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentSession  = null;
+let currentUser     = null;
+let isAdmin         = false;
+let activeClientId  = null;
+let allAppointments = [];
+let allCalls        = [];
+let allMessages     = [];
+let refreshTimer    = null;
+
+// ── AUTH ─────────────────────────────────────────────────────────────────────
+
+async function handleLogin() {
+  const email    = document.getElementById('input-email').value.trim();
+  const password = document.getElementById('input-password').value;
+  const errorEl  = document.getElementById('login-error');
+  const btn      = document.getElementById('login-btn');
+
+  errorEl.style.display = 'none';
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div>';
+
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    errorEl.textContent = error.message;
+    errorEl.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Sign in';
+    return;
+  }
+
+  currentSession = data.session;
+  currentUser    = data.user;
+  bootApp();
+}
+
+async function handleLogout() {
+  clearInterval(refreshTimer);
+  await sb.auth.signOut();
+  currentSession = null; currentUser = null; isAdmin = false; activeClientId = null;
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('input-password').value = '';
+  document.getElementById('login-btn').disabled = false;
+  document.getElementById('login-btn').textContent = 'Sign in';
+}
+
+// ── BOOT ─────────────────────────────────────────────────────────────────────
+
+function bootApp() {
+  const meta = currentUser.user_metadata || {};
+  isAdmin        = meta.role === 'admin';
+  activeClientId = isAdmin ? null : (meta.client_id || null);
+
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  document.getElementById('sidebar-user-email').textContent = currentUser.email;
+
+  const clientLabel = isAdmin
+    ? 'Admin <span class="admin-badge">Admin</span>'
+    : (meta.client_id || currentUser.email);
+  document.getElementById('sidebar-client-name').innerHTML = clientLabel;
+
+  if (isAdmin) setupAdminPicker();
+  loadAllData();
+  startAutoRefresh();
+}
+
+// ── ADMIN CLIENT PICKER ───────────────────────────────────────────────────────
+
+async function setupAdminPicker() {
+  document.getElementById('admin-client-picker').style.display = 'block';
+
+  // Fetch distinct client_ids from appointments to populate the switcher
+  const { data } = await fetchRaw('appointments', 'client_id');
+  const ids = [...new Set((data || []).map(r => r.client_id).filter(Boolean))];
+  const select = document.getElementById('client-switcher');
+  select.innerHTML = '<option value="">All clients</option>';
+  ids.forEach(id => {
+    const o = document.createElement('option');
+    o.value = id; o.textContent = id;
+    select.appendChild(o);
+  });
+}
+
+function switchClient(val) { activeClientId = val || null; loadAllData(); }
+
+// ── AUTO REFRESH ──────────────────────────────────────────────────────────────
+
+function startAutoRefresh() {
+  clearInterval(refreshTimer);
+  refreshTimer = setInterval(loadAllData, 60000);
+}
+
+async function manualRefresh() {
+  const btn = document.getElementById('refresh-btn');
+  btn.classList.add('spinning');
+  await loadAllData();
+  btn.classList.remove('spinning');
+}
+
+function updateTimestamp() {
+  document.getElementById('last-updated').textContent =
+    new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+// ── SUPABASE FETCH ────────────────────────────────────────────────────────────
+
+async function fetchRaw(table, select = '*') {
+  let url = `${SUPABASE_URL}/rest/v1/${table}?select=${select}&order=created_at.desc&limit=500`;
+  if (activeClientId) url += `&client_id=eq.${encodeURIComponent(activeClientId)}`;
+  const res = await fetch(url, {
+    headers: {
+      'apikey':        SUPABASE_KEY,
+      'Authorization': `Bearer ${currentSession.access_token}`,
+      'Content-Type':  'application/json'
+    }
+  });
+  if (!res.ok) { const t = await res.text(); throw new Error(`${table}: ${res.status} ${t}`); }
+  return { data: await res.json() };
+}
+
+async function fetchTable(table) {
+  const { data } = await fetchRaw(table);
+  return data;
+}
+
+// ── LOAD ALL ──────────────────────────────────────────────────────────────────
+
+async function loadAllData() {
+  const label = activeClientId || (isAdmin ? 'All clients' : (currentUser.user_metadata?.client_id || currentUser.email));
+  document.getElementById('overview-sub').textContent = `Showing data for: ${label}`;
+  await Promise.all([loadAppointments(), loadCalls(), loadContacts(), loadMessages()]);
+  updateTimestamp();
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+
+function fmt(str, showTime = false) {
+  if (!str) return '—';
+  try {
+    const opts = showTime
+      ? { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }
+      : { day: 'numeric', month: 'short', year: 'numeric' };
+    return new Date(str).toLocaleDateString('en-GB', opts);
+  } catch { return str; }
+}
+
+function isToday(str) {
+  if (!str) return false;
+  try {
+    const d = new Date(str), n = new Date();
+    return d.getDate() === n.getDate() && d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear();
+  } catch { return false; }
+}
+
+function badge(status) {
+  if (!status) return '<span class="badge badge-grey">—</span>';
+  const s = status.toLowerCase();
+  if (s === 'booked' || s === 'confirmed')   return `<span class="badge badge-green">${status}</span>`;
+  if (s === 'cancelled' || s === 'canceled') return `<span class="badge badge-red">${status}</span>`;
+  if (s === 'rescheduled')                   return `<span class="badge badge-amber">${status}</span>`;
+  if (s === 'new' || s === 'inbound')        return `<span class="badge badge-blue">${status}</span>`;
+  if (s === 'outbound')                      return `<span class="badge badge-grey">${status}</span>`;
+  return `<span class="badge badge-grey">${status}</span>`;
+}
+
+function trunc(str, n = 60) { if (!str) return '—'; return str.length > n ? str.slice(0, n) + '…' : str; }
+function errRow(msg, cols)  { return `<tr><td colspan="${cols}" style="color:var(--red);padding:20px;font-size:13px">Error: ${msg}</td></tr>`; }
+
+// ── APPOINTMENTS ──────────────────────────────────────────────────────────────
+
+async function loadAppointments() {
+  try {
+    allAppointments = await fetchTable('appointments');
+    document.getElementById('stat-today').textContent        = allAppointments.filter(r => isToday(r.date)).length;
+    document.getElementById('stat-appointments').textContent = allAppointments.length;
+    renderApptRows(allAppointments);
+    renderOverviewAppts(allAppointments.slice(0, 5));
+  } catch (e) { document.getElementById('appointments-body').innerHTML = errRow(e.message, 6); }
+}
+
+function renderApptRows(data) {
+  document.getElementById('appt-count').textContent = `${data.length} records`;
+  const body = document.getElementById('appointments-body');
+  if (!data.length) { body.innerHTML = '<tr><td colspan="6" class="empty-state">No appointments found</td></tr>'; return; }
+  body.innerHTML = data.map(r => `<tr>
+    <td>${r.email || '—'}</td>
+    <td class="mono">${r.contact_phone || '—'}</td>
+    <td>${trunc(r.appointment_type, 35)}</td>
+    <td class="mono">${fmt(r.date, true)}</td>
+    <td>${badge(r.status)}</td>
+    <td class="mono" style="color:var(--text-muted);font-size:12px">${fmt(r.created_at)}</td>
+  </tr>`).join('');
+}
+
+function renderOverviewAppts(data) {
+  const body = document.getElementById('overview-appt-body');
+  if (!data.length) { body.innerHTML = '<tr><td colspan="4" class="empty-state">No appointments yet</td></tr>'; return; }
+  body.innerHTML = data.map(r => `<tr>
+    <td>${r.email || '—'}</td>
+    <td>${trunc(r.appointment_type, 40)}</td>
+    <td class="mono">${fmt(r.date)}</td>
+    <td>${badge(r.status)}</td>
+  </tr>`).join('');
+}
+
+function filterAppointments() {
+  const from = document.getElementById('appt-from').value;
+  const to   = document.getElementById('appt-to').value;
+  let filtered = allAppointments;
+  if (from) filtered = filtered.filter(r => r.date && new Date(r.date) >= new Date(from));
+  if (to)   filtered = filtered.filter(r => r.date && new Date(r.date) <= new Date(to + 'T23:59:59'));
+  renderApptRows(filtered);
+}
+
+function clearApptFilter() {
+  document.getElementById('appt-from').value = '';
+  document.getElementById('appt-to').value   = '';
+  renderApptRows(allAppointments);
+}
+
+// ── CALLS ─────────────────────────────────────────────────────────────────────
+
+async function loadCalls() {
+  try {
+    allCalls = await fetchTable('calls');
+    document.getElementById('stat-calls').textContent = allCalls.length;
+    renderCallRows(allCalls);
+  } catch (e) { document.getElementById('calls-body').innerHTML = errRow(e.message, 5); }
+}
+
+function renderCallRows(data) {
+  document.getElementById('calls-count').textContent = `${data.length} records`;
+  const body = document.getElementById('calls-body');
+  if (!data.length) { body.innerHTML = '<tr><td colspan="5" class="empty-state">No call logs found</td></tr>'; return; }
+  body.innerHTML = data.map(r => `<tr>
+    <td class="mono" style="color:var(--text-secondary);font-size:12px">${fmt(r.date || r.created_at, true)}</td>
+    <td class="mono">${r.caller_number || '—'}</td>
+    <td>${trunc(r.summary, 70)}</td>
+    <td>${badge(r.outcome)}</td>
+    <td class="mono" style="color:var(--text-muted)">${r.duration_seconds ? r.duration_seconds + 's' : '—'}</td>
+  </tr>`).join('');
+}
+
+function filterCalls() {
+  const from = document.getElementById('calls-from').value;
+  const to   = document.getElementById('calls-to').value;
+  let filtered = allCalls;
+  if (from) filtered = filtered.filter(r => (r.date || r.created_at) && new Date(r.date || r.created_at) >= new Date(from));
+  if (to)   filtered = filtered.filter(r => (r.date || r.created_at) && new Date(r.date || r.created_at) <= new Date(to + 'T23:59:59'));
+  renderCallRows(filtered);
+}
+
+function clearCallsFilter() {
+  document.getElementById('calls-from').value = '';
+  document.getElementById('calls-to').value   = '';
+  renderCallRows(allCalls);
+}
+
+// ── CONTACTS ──────────────────────────────────────────────────────────────────
+
+async function loadContacts() {
+  try {
+    const data = await fetchTable('contacts');
+    document.getElementById('stat-contacts').textContent  = data.length;
+    document.getElementById('contacts-count').textContent = `${data.length} records`;
+    const body = document.getElementById('contacts-body');
+    if (!data.length) { body.innerHTML = '<tr><td colspan="5" class="empty-state">No contacts yet</td></tr>'; return; }
+    body.innerHTML = data.map(r => `<tr>
+      <td>${r.name || '—'}</td>
+      <td>${r.email || '—'}</td>
+      <td class="mono">${r.phone || '—'}</td>
+      <td>${badge(r.status)}</td>
+      <td class="mono" style="color:var(--text-muted);font-size:12px">${fmt(r.created_at)}</td>
+    </tr>`).join('');
+  } catch (e) { document.getElementById('contacts-body').innerHTML = errRow(e.message, 5); }
+}
+
+// ── MESSAGES ──────────────────────────────────────────────────────────────────
+
+async function loadMessages() {
+  try {
+    allMessages = await fetchTable('messages');
+    document.getElementById('messages-count').textContent = `${allMessages.length} records`;
+    renderMessageRows(allMessages);
+  } catch (e) { document.getElementById('messages-body').innerHTML = errRow(e.message, 5); }
+}
+
+function renderMessageRows(data) {
+  document.getElementById('messages-count').textContent = `${data.length} records`;
+  const body = document.getElementById('messages-body');
+  if (!data.length) { body.innerHTML = '<tr><td colspan="5" class="empty-state">No messages found</td></tr>'; return; }
+  body.innerHTML = data.map(r => `<tr>
+    <td class="mono" style="color:var(--text-secondary);font-size:12px">${fmt(r.created_at, true)}</td>
+    <td>${r.channel || '—'}</td>
+    <td>${badge(r.direction || '—')}</td>
+    <td class="mono">${r.sender_phone || r.sender_name || '—'}</td>
+    <td>${trunc(r.body, 80)}</td>
+  </tr>`).join('');
+}
+
+function filterMessages() {
+  const from = document.getElementById('messages-from').value;
+  const to   = document.getElementById('messages-to').value;
+  let filtered = allMessages;
+  if (from) filtered = filtered.filter(r => r.created_at && new Date(r.created_at) >= new Date(from));
+  if (to)   filtered = filtered.filter(r => r.created_at && new Date(r.created_at) <= new Date(to + 'T23:59:59'));
+  renderMessageRows(filtered);
+}
+
+function clearMessagesFilter() {
+  document.getElementById('messages-from').value = '';
+  document.getElementById('messages-to').value   = '';
+  renderMessageRows(allMessages);
+}
+
+// ── NAVIGATION ────────────────────────────────────────────────────────────────
+
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── KEYBOARD ──────────────────────────────────────────────────────────────────
+
+document.getElementById('input-password').addEventListener('keydown', e => { if (e.key === 'Enter') handleLogin(); });
+document.getElementById('input-email').addEventListener('keydown',    e => { if (e.key === 'Enter') handleLogin(); });
+
+// ── SESSION RESTORE ───────────────────────────────────────────────────────────
+
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) {
+    currentSession = session;
+    currentUser    = session.user;
+    bootApp();
+  }
+})();
+</script>
+</body>
+</html>
